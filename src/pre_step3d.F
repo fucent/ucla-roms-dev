@@ -342,6 +342,11 @@
         enddo
 
         call vmix_solve_w(w(:,:,:,nnew),dtau,dz,Av,om,j)
+        do k=1,nz                    ! no vertical velocity in land
+          do i=1,nx
+            w(i,j,k,nnew)=w(i,j,k,nnew)*rmask(i,j)
+          enddo
+        enddo
 
         !------- end computing of w(:,:,:,nnew) -----
 !]
@@ -385,6 +390,19 @@
 
       call u3dbc(wrk1)
       call v3dbc(wrk1)
+# ifdef NHMG
+      ! no velocity on land faces: the projection stores no correction
+      ! there, so the predictor must not carry the pressure-driven values
+      ! into the advection and metric kernels
+      do k=1,nz
+        do j=1,ny+1
+          do i=1,nx+1
+            u(i,j,k,nnew)=u(i,j,k,nnew)*umask(i,j)
+            v(i,j,k,nnew)=v(i,j,k,nnew)*vmask(i,j)
+          enddo
+        enddo
+      enddo
+# endif
 
 ! WARNING: Preliminary time step for 3D momentum equitions is not
 ! complete after this moment: the computed fields u,v(i,j,k,nnew)
@@ -436,6 +454,14 @@
         enddo
       endif
 
+      ! NH pressure force in the predictor from the stored corrector
+      ! trends: AB2 extrapolation (default) or, with NH_PRED_HOLD, a
+      ! first-order hold of the latest trend (see origin/nh_imp_fs).
+#ifdef NH_PRED_HOLD
+#  define NHD_PRED(a) (1.0*a(i,j,k,iprec2))
+#else
+#  define NHD_PRED(a) (1.5*a(i,j,k,iprec2)-0.5*a(i,j,k,iprec1))
+#endif
 !      if (iic.lt.-10) then ! should never happen, so always project twice
       ! On a restart with the NH state read in (nh_rst_ok), the AB2
       ! history is valid from the first step, as in a continuous run.
@@ -445,7 +471,7 @@
           do j=1,ny
             do i=1,nx+1
               u(i,j,k,nnew) = u(i,j,k,nnew)
-     &            + (1.5*nhdu(i,j,k,iprec2)-0.5*nhdu(i,j,k,iprec1))*dtau
+     &            + NHD_PRED(nhdu)*dtau
      &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i-1,j,k))) * pn_u(i,j)
             enddo
           enddo
@@ -453,7 +479,7 @@
           do j=1,ny+1
             do i=1,nx
               v(i,j,k,nnew) = v(i,j,k,nnew)
-     &            + (1.5*nhdv(i,j,k,iprec2)-0.5*nhdv(i,j,k,iprec1))*dtau
+     &            + NHD_PRED(nhdv)*dtau
      &            /(0.5*(Hz_fwd(i,j,k) + Hz_fwd(i,j-1,k))) * pm_v(i,j)
             enddo
           enddo
@@ -461,12 +487,12 @@
           do j=1,ny
             do i=1,nx
               w(i,j,k,nnew) = w(i,j,k,nnew)
-     &            + (1.5*nhdw(i,j,k,iprec2)-0.5*nhdw(i,j,k,iprec1))*dtau
+     &            + NHD_PRED(nhdw)*dtau
      &            * (pm(i,j)*pn(i,j))
             enddo
           enddo
         enddo
-
+#undef NHD_PRED
       else  !! instead of using AB2 to extrapolate the nh pressure gradient from corrector steps, we project here
 
 !    At the end of the tridiag solves, the velocities are in m/s
@@ -531,8 +557,13 @@
           enddo
         endif  ! surface_neumann !
 
+        do j=1,ny                   ! provisional bottom flux (step3d_uv1)
+          do i=1,nx
+            wbot(i,j) = dtau*rw(i,j,0)/(0.5*Hz_fwd(i,j,1))
+          enddo
+        enddo
         call nhmg_solve(nx,ny,nz,halo,padd_X,padd_E,
-     &          u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew) )
+     &        u(:,:,:,nnew),v(:,:,:,nnew),w(:,:,:,nnew),wbot )
 
       dmax = 0
       do k=1,nz
