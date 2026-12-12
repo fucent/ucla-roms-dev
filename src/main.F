@@ -92,7 +92,7 @@
       subroutine roms_init
       use param
 #ifdef NH_IMPLICIT_FS
-      use implicit_fs, only: init_implicit_fs
+      use implicit_fs, only: init_implicit_fs, init_implicit_fs_half
 #endif
 #ifdef NHMG
       use nhmg
@@ -152,6 +152,11 @@
 #ifdef NHMG
       ! before the first nhmg_matrices (also the EXACT_RESTART n-1 call)
       call nhmg_set_masks(nx,ny,halo,padd_X,padd_E,rmask,umask,vmask)
+# ifdef NH_IMPLICIT_FS
+      ! robin_beta and the Flather leak enter every nhmg_matrices call,
+      ! including the EXACT_RESTART n-1 one below
+      call init_implicit_fs
+# endif
 #endif
 
       call set_depth
@@ -214,7 +219,7 @@
 !----------------------------------------------------------------------
 #ifdef NHMG
 # ifdef NH_IMPLICIT_FS
-      call init_implicit_fs        ! sets the Robin coefficient robin_beta
+      call init_implicit_fs_half(forw_start==1 .and. ntstart>1)
 # endif
 # ifdef EXACT_RESTART
       if (.not. (nh_rst_ok .and. mod(ntstart-1,20)==0)) then

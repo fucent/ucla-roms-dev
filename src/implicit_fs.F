@@ -76,8 +76,8 @@
       real, allocatable, dimension(:,:) :: Un, Vn   ! transports at time n
       real, allocatable, dimension(:,:), public :: DU_half, DV_half  ! predictor target transports
 
-      public :: init_implicit_fs, implicit_fs_surface_flux,
-     &          implicit_fs_finish
+      public :: init_implicit_fs, init_implicit_fs_half,
+     &          implicit_fs_surface_flux, implicit_fs_finish
 
       contains
 
@@ -96,8 +96,8 @@
       robin_beta = theta_fs*theta_fs*g*dt*dt
       allocate( Un(GLOBAL_2D_ARRAY) ) ; Un=0.
       allocate( Vn(GLOBAL_2D_ARRAY) ) ; Vn=0.
-      allocate( DU_half(GLOBAL_2D_ARRAY) ) ; DU_half=DU_avg1
-      allocate( DV_half(GLOBAL_2D_ARRAY) ) ; DV_half=DV_avg1
+      allocate( DU_half(GLOBAL_2D_ARRAY) ) ; DU_half=0.  ! set by init_implicit_fs_half
+      allocate( DV_half(GLOBAL_2D_ARRAY) ) ; DV_half=0.
 #ifdef OBC_M2FLATHER
       ! radiating open faces: leak coefficient n/(theta c dt) per column
       if (.not.allocated(obcrob_u)) allocate( obcrob_u(0:ny+1,0:nx+1) )
@@ -139,6 +139,26 @@
       if (mynode==0) write(*,'(A,F6.3,A,E12.4)')
      &   ' implicit_fs: theta_fs =',theta_fs,'  robin_beta [m] =',robin_beta
       end subroutine init_implicit_fs  !]
+
+!----------------------------------------------------------------------
+      subroutine init_implicit_fs_half(exact)  ![
+      ! predictor target transports after get_init.  Exact restart:
+      ! DU_avg1 = U(n), DU_avg2 = theta U(n) + (1-theta) U(n-1) from the
+      ! file, so the AB2 value 1.5 U(n) - 0.5 U(n-1) of a continuous run
+      ! is recovered; otherwise (cold start) DU_half = U(n).
+      implicit none
+      logical, intent(in) :: exact
+      real :: th
+      th=theta_fs
+      if (exact .and. th < 1.) then
+        DU_half=1.5*DU_avg1-0.5*(DU_avg2-th*DU_avg1)/(1.-th)
+        DV_half=1.5*DV_avg1-0.5*(DV_avg2-th*DV_avg1)/(1.-th)
+      else
+        DU_half=DU_avg1 ; DV_half=DV_avg1
+      endif
+      if (mynode==0) write(*,'(A,L2)')
+     &   ' implicit_fs: DU_half from exact-restart AB2:', exact .and. th < 1.
+      end subroutine init_implicit_fs_half  !]
 
 !----------------------------------------------------------------------
       subroutine implicit_fs_surface_flux  ![
