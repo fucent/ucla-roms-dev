@@ -186,3 +186,8 @@ clean:
 
 include Make.depend
 
+# Module uses inside #ifdef blocks, which makedepf90 (run without -D)
+# skips; Make.depend is regenerated on every build, so list them here.
+main.o: implicit_fs.o gray_mix.o advection.o
+set_depth.o step3d_uv1.o: implicit_fs.o
+
