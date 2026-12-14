@@ -519,6 +519,8 @@
 #  ifdef EXCHANGE
         !! try to see if we could avoid this. NHMG only!
         call exchange_xxx(u(:,:,:,nnew),v(:,:,:,nnew))
+        call zero_excluded_halos(u(:,:,:,nnew))
+        call zero_excluded_halos(v(:,:,:,nnew))
 #  endif
 
         ! Compute a 'barotropic' correction to w such that it matches

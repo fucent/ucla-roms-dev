@@ -471,11 +471,19 @@ c             idRz(i,j,k)=ALPHA_MAX/max(ALPHA_MAX*dRz,dRx_max,epsil)
 
 # ifdef EXCHANGE
       call exchange_xxx(FlxU,u(:,:,:,nnew),ubar(:,:,knew) )
+      call zero_excluded_halos(FlxU)
+      call zero_excluded_halos(u(:,:,:,nnew))
+      call zero_excluded_halos(ubar(:,:,knew))
 
       call exchange_xxx(FlxV,v(:,:,:,nnew),vbar(:,:,knew) )
+      call zero_excluded_halos(FlxV)
+      call zero_excluded_halos(v(:,:,:,nnew))
+      call zero_excluded_halos(vbar(:,:,knew))
 
 #  ifdef ADV_ISONEUTRAL
       call exchange_xxx(idRz,diff3u,diff3v)
+      call zero_excluded_halos(diff3u)
+      call zero_excluded_halos(diff3v)
 #  endif
 # endif
 

@@ -330,10 +330,12 @@ c--#define VERBOSE
       call ncread(ncid,'ubar',ubar( 1:i1,j0:j1,1),start)
       ubar(1:i1,j0:j1,1) = ubar(1:i1,j0:j1,1)*umask(1:i1,j0:j1)
       call exchange_xxx(ubar(:,:,1))
+      call zero_excluded_halos(ubar(:,:,1))
 
       call ncread(ncid,'vbar',vbar(i0:i1, 1:j1,1),start)
       vbar(i0:i1,1:j1,1) = vbar(i0:i1,1:j1,1)*vmask(i0:i1,1:j1)
       call exchange_xxx(vbar(:,:,1))
+      call zero_excluded_halos(vbar(:,:,1))
 
 ! Two sets of fast-time-averaged barotropic fluxes needed for exact
 ! restart in the case when using Adams-Bashforth-like extrapolation of
@@ -369,7 +371,13 @@ c--#define VERBOSE
         ! read over the rank's own range: ghosts must be exchanged (the
         ! iic=1 hack above keeps set_depth from recomputing them)
         call exchange_xxx(DU_avg1,DV_avg1,DU_avg2,DV_avg2)
+        call zero_excluded_halos(DU_avg1)
+        call zero_excluded_halos(DV_avg1)
+        call zero_excluded_halos(DU_avg2)
+        call zero_excluded_halos(DV_avg2)
         call exchange_xxx(DU_avg_bak,DV_avg_bak)
+        call zero_excluded_halos(DU_avg_bak)
+        call zero_excluded_halos(DV_avg_bak)
       else
         forw_start=ntstart    !--> cancel exact restart
         iic = 0 ! set back to zero
@@ -403,12 +411,14 @@ c--#define VERBOSE
         u(1:i1,j0:j1,k,tindx) = u(1:i1,j0:j1,k,tindx)*umask(1:i1,j0:j1)
       enddo
       call exchange_xxx(u(:,:,:,tindx) )
+      call zero_excluded_halos(u(:,:,:,tindx))
 
       call ncread(ncid,vname(1,indxV), v(i0:i1, 1:j1,:,tindx),start)           ! v requires masking and
        do k=1,nz
          v(i0:i1,1:j1,k,tindx) = v(i0:i1,1:j1,k,tindx)*vmask(i0:i1,1:j1)
        enddo
       call exchange_xxx(v(:,:,:,tindx) )
+      call zero_excluded_halos(v(:,:,:,tindx))
 
 # ifdef NHMG
 ! NH state written by wrt_restart_file (absent in initial files): w for

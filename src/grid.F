@@ -513,6 +513,7 @@
 # endif
       call ncread(ncid,'mask_rho',rmask(i0:i1,j0:j1),start)! Mask at RHO-points.
       call exchange_xxx(rmask)
+      call zero_excluded_halos(rmask)
       ierr=nf90_close(ncid)
       if (ierr==nf90_noerr) then
 #ifdef MPI_SILENT_MODE

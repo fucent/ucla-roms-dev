@@ -57,6 +57,11 @@
 
       public :: exchange_xxx
       public :: mpi_setup
+      public :: zero_excluded_halos
+
+      interface zero_excluded_halos
+        module procedure zero_excluded_halos_2d,zero_excluded_halos_3d
+      end interface
 
       contains
 
@@ -1015,6 +1020,39 @@
 
       end subroutine mpi_buffer_exchange !]
 ! ----------------------------------------------------------------------
+
+!--------------------------------------------------------
+      subroutine zero_excluded_halos_2d(A)
+      ! Keep excluded interior land halos zero for masks, velocities,
+      ! transports and normal diffusion coefficients. Geometry fields
+      ! retain the generic exchange extrapolation behavior.
+      implicit none
+      real,intent(inout),dimension(1-bf:nx+bf,1-bf:ny+bf) :: A
+
+      if (.not.new_part) return
+      if (p_W<0 .and. inode>0) A(1-bf:0,j0:j1)=0.
+      if (p_E<0 .and. inode<npx-1) A(nx+1:nx+bf,j0:j1)=0.
+      if (p_S<0 .and. jnode>0) A(i0:i1,1-bf:0)=0.
+      if (p_N<0 .and. jnode<npy-1) A(i0:i1,ny+1:ny+bf)=0.
+      if (p_SW<0 .and. inode>0 .and. jnode>0)
+     &    A(1-bf:0,1-bf:0)=0.
+      if (p_SE<0 .and. inode<npx-1 .and. jnode>0)
+     &    A(nx+1:nx+bf,1-bf:0)=0.
+      if (p_NW<0 .and. inode>0 .and. jnode<npy-1)
+     &    A(1-bf:0,ny+1:ny+bf)=0.
+      if (p_NE<0 .and. inode<npx-1 .and. jnode<npy-1)
+     &    A(nx+1:nx+bf,ny+1:ny+bf)=0.
+      end subroutine zero_excluded_halos_2d
+
+      subroutine zero_excluded_halos_3d(A)
+      implicit none
+      real,intent(inout),dimension(1-bf:,1-bf:,:) :: A
+      integer :: k
+      if (.not.new_part) return
+      do k=1,size(A,3)
+        call zero_excluded_halos_2d(A(:,:,k))
+      enddo
+      end subroutine zero_excluded_halos_3d
 
       end module roms_mpi
 

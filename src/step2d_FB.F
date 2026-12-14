@@ -521,5 +521,7 @@ c<<     &     +cff*iA_v(i,j)
       endif
 
       call exchange_xxx(zeta(:,:,knew),ubar(:,:,knew),vbar(:,:,knew))
+      call zero_excluded_halos(ubar(:,:,knew))
+      call zero_excluded_halos(vbar(:,:,knew))
 
       end

@@ -68,7 +68,8 @@
       use scalars
       use roms_mpi
       implicit none
-      integer :: i,j
+      integer :: i,j, mask_count
+      logical :: wet_nw,wet_ne,wet_sw,wet_se
 
 #ifdef MASKING
       real cff1, cff2
@@ -200,8 +201,43 @@ C***      if (gamma2 < 0.) pmask(i,j)=2.-pmask(i,j)
 # endif
 
 # ifdef MASKING
-      call exchange_xxx(rmask,umask)
-      call exchange_xxx(vmask,pmask)
+      call exchange_xxx(rmask)
+      call zero_excluded_halos(rmask)
+      call exchange_xxx(umask,vmask)
+      call zero_excluded_halos(umask)
+      call zero_excluded_halos(vmask)
+      call exchange_xxx(pmask)
+
+      if (new_part) then
+        ! Reconstruct binary face masks from the corrected rho mask.
+        ! Bounds include all face-mask entries used by the stencil.
+        do j=0,ny+bf
+          do i=0,nx+bf
+            umask(i,j)=rmask(i,j)*rmask(i-1,j)
+            vmask(i,j)=rmask(i,j)*rmask(i,j-1)
+          enddo
+        enddo
+        ! PSI masks encode no-slip shear (0/1/2), not binary wetness.
+        ! Recompute the range used by momentum mixing and boundaries
+        ! with exactly the same shoreline rule as above.
+        do j=1,ny+1
+          do i=1,nx+1
+            wet_nw=rmask(i-1,j)>.5
+            wet_ne=rmask(i,j)>.5
+            wet_sw=rmask(i-1,j-1)>.5
+            wet_se=rmask(i,j-1)>.5
+            mask_count=count((/wet_nw,wet_ne,wet_sw,wet_se/))
+            if (mask_count>=3) then
+              pmask(i,j)=1.
+            elseif ((wet_nw.and.wet_ne).or.(wet_sw.and.wet_se)
+     &          .or.(wet_nw.and.wet_sw).or.(wet_ne.and.wet_se)) then
+              pmask(i,j)=2.
+            else
+              pmask(i,j)=0.
+            endif
+          enddo
+        enddo
+      endif
 # endif
 #endif /* EXCHANGE */
       end

@@ -383,6 +383,8 @@
       !! Todo: we should be able to avoid this. We only need u and v at the boundaries
       !! Todo: computational ranges for u and v need to be extended to nx+1, ny+1
       call exchange_xxx(u(:,:,:,nnew),v(:,:,:,nnew) )
+      call zero_excluded_halos(u(:,:,:,nnew))
+      call zero_excluded_halos(v(:,:,:,nnew))
 #  endif
 
       !! only do this for neumann nhmg conditions

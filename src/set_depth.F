@@ -72,6 +72,8 @@
           enddo
         enddo
         call exchange_xxx(DU_avg1,DV_avg1)   ! ghosts consistent from the start
+        call zero_excluded_halos(DU_avg1)
+        call zero_excluded_halos(DV_avg1)
 
       endif  ! first time
 
@@ -242,6 +244,8 @@
       enddo
 # ifdef EXCHANGE
       call exchange_xxx(FlxU,FlxV)
+      call zero_excluded_halos(FlxU)
+      call zero_excluded_halos(FlxV)
 # endif
       end subroutine set_HUV !]
 ! ----------------------------------------------------------------------------
@@ -453,9 +457,19 @@
 # ifdef EXCHANGE
 #  if defined EXTRAP_BAR_FLUXES && defined KEEP_CORIOLIS
       call exchange_xxx(FlxU,u(:,:,:,nnew),ubar)
+      call zero_excluded_halos(FlxU)
+      call zero_excluded_halos(u(:,:,:,nnew))
+      call zero_excluded_halos(ubar)
       call exchange_xxx(FlxV,v(:,:,:,nnew),vbar)
+      call zero_excluded_halos(FlxV)
+      call zero_excluded_halos(v(:,:,:,nnew))
+      call zero_excluded_halos(vbar)
 #  else
       call exchange_xxx(FlxU,FlxV,u(:,:,:,nnew),v(:,:,:,nnew))
+      call zero_excluded_halos(FlxU)
+      call zero_excluded_halos(FlxV)
+      call zero_excluded_halos(u(:,:,:,nnew))
+      call zero_excluded_halos(v(:,:,:,nnew))
 #  endif
 # endif
       end subroutine set_HUV1 !]
