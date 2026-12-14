@@ -201,14 +201,13 @@ C***      if (gamma2 < 0.) pmask(i,j)=2.-pmask(i,j)
 # endif
 
 # ifdef MASKING
-      call exchange_xxx(rmask)
-      call zero_excluded_halos(rmask)
-      call exchange_xxx(umask,vmask)
-      call zero_excluded_halos(umask)
-      call zero_excluded_halos(vmask)
-      call exchange_xxx(pmask)
-
-      if (new_part) then
+      if (mpi_masking) then
+        call exchange_xxx(rmask)
+        call zero_excluded_halos(rmask)
+        call exchange_xxx(umask,vmask)
+        call zero_excluded_halos(umask)
+        call zero_excluded_halos(vmask)
+        call exchange_xxx(pmask)
         ! Reconstruct binary face masks from the corrected rho mask.
         ! Bounds include all face-mask entries used by the stencil.
         do j=0,ny+bf
@@ -237,6 +236,9 @@ C***      if (gamma2 < 0.) pmask(i,j)=2.-pmask(i,j)
             endif
           enddo
         enddo
+      else
+        call exchange_xxx(rmask,umask)
+        call exchange_xxx(vmask,pmask)
       endif
 # endif
 #endif /* EXCHANGE */

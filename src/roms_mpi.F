@@ -39,6 +39,7 @@
       integer :: szW,szE,szN,szS,szNE,szNW,szSE,szSW
       logical :: init_buffer_done = .false.
       logical,public :: new_part
+      logical,public :: mpi_masking = .false.
 
       integer :: hl         ! Exchange halo can be less than the buffer size
       logical :: do_corners ! Argument to modify the some of the exchanges
@@ -80,7 +81,7 @@
         nnodes = np_xi*np_eta
         new_part = .false.
       else
-        ! Check in gridfile to check if mpi masking is present
+        ! Detect the partition format from gridfile metadata
         ierr=nf90_open(grdname,nf90_nowrite,ncid)
         if (ierr/=nf90_noerr) call handle_ierr(ierr)
         ierr=nf90_get_att(ncid,nf90_global,"neighbors",neighbors)
@@ -99,6 +100,10 @@
         endif
         ierr=nf90_close(ncid)
       endif
+
+      ! Noland removes all-land tiles from the logical MPI grid.
+      ! New-format metadata alone does not imply excluded tiles.
+      mpi_masking = new_part .and. (nnodes < np_xi*np_eta)
 
       ! Check whether the number of expected nodes
       ! matches the mpirun or mpiexec argument
@@ -1029,7 +1034,7 @@
       implicit none
       real,intent(inout),dimension(1-bf:nx+bf,1-bf:ny+bf) :: A
 
-      if (.not.new_part) return
+      if (.not.mpi_masking) return
       if (p_W<0 .and. inode>0) A(1-bf:0,j0:j1)=0.
       if (p_E<0 .and. inode<npx-1) A(nx+1:nx+bf,j0:j1)=0.
       if (p_S<0 .and. jnode>0) A(i0:i1,1-bf:0)=0.
@@ -1048,7 +1053,7 @@
       implicit none
       real,intent(inout),dimension(1-bf:,1-bf:,:) :: A
       integer :: k
-      if (.not.new_part) return
+      if (.not.mpi_masking) return
       do k=1,size(A,3)
         call zero_excluded_halos_2d(A(:,:,k))
       enddo
